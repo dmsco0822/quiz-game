@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RHYTHM TAP</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#000;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+#gw{background:#0a0a0a;border:0.5px solid #333;border-radius:12px;overflow:hidden;width:100%;max-width:420px;}
+#hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:0.5px solid #222;}
+.hd-stat{text-align:center;}
+.hd-label{font-size:10px;color:#555;letter-spacing:1px;text-transform:uppercase;}
+.hd-val{font-size:22px;font-weight:500;color:#fff;}
+.lives-wrap{display:flex;gap:6px;align-items:center;}
+.heart{font-size:14px;}
+#cv-wrap{position:relative;height:340px;background:#000;}
+canvas{display:block;width:100%;height:100%;}
+#judge{position:absolute;top:40%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:500;pointer-events:none;opacity:0;transition:opacity .1s;letter-spacing:2px;white-space:nowrap;}
+#lane-area{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:8px;background:#0a0a0a;border-top:0.5px solid #222;}
+.tap-btn{background:#111;border:0.5px solid #333;border-radius:8px;height:64px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;color:#444;letter-spacing:1px;transition:background .05s;-webkit-tap-highlight-color:transparent;user-select:none;}
+.tap-btn:active,.tap-btn.lit{background:#fff;color:#000;border-color:#fff;}
+#score-bar{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;border-top:0.5px solid #222;}
+.combo-wrap{display:flex;align-items:baseline;gap:6px;}
+#combo-num{font-size:28px;font-weight:500;color:#fff;}
+#combo-label{font-size:11px;color:#555;letter-spacing:1px;}
+.accuracy-wrap{text-align:right;}
+#acc-val{font-size:18px;font-weight:500;color:#fff;}
+#acc-label{font-size:11px;color:#555;letter-spacing:1px;}
+#pause-btn{background:#1a1a1a;border:0.5px solid #333;border-radius:6px;color:#aaa;font-size:11px;padding:5px 10px;cursor:pointer;letter-spacing:1px;}
+#start-overlay{position:absolute;inset:0;background:rgba(0,0,0,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+#start-overlay h2{font-size:22px;color:#fff;font-weight:500;letter-spacing:4px;}
+#start-overlay p{font-size:12px;color:#555;text-align:center;line-height:1.9;}
+.sbtn{background:#fff;color:#000;border:none;border-radius:8px;padding:10px 32px;font-size:14px;font-weight:500;cursor:pointer;letter-spacing:1px;}
+#gameover-overlay{position:absolute;inset:0;background:rgba(0,0,0,.96);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#gameover-overlay h2{font-size:18px;color:#fff;font-weight:500;letter-spacing:3px;}
+.result-row{display:flex;justify-content:space-between;gap:32px;font-size:12px;width:200px;}
+.result-row span:first-child{color:#555;letter-spacing:1px;}
+.result-row span:last-child{color:#fff;font-weight:500;}
+#pause-overlay{position:absolute;inset:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+#pause-overlay h2{font-size:16px;color:#fff;font-weight:500;letter-spacing:2px;}
+.rbtn{background:#1a1a1a;color:#aaa;border:0.5px solid #444;border-radius:8px;padding:8px 24px;font-size:12px;cursor:pointer;letter-spacing:1px;margin-top:4px;}
+</style>
+</head>
+<body>
+<div id="gw">
+  <div id="hd">
+    <div class="hd-stat"><div class="hd-label">Score</div><div class="hd-val" id="score-val">0</div></div>
+    <button id="pause-btn" onclick="togglePause()">⏸ 일시정지</button>
+    <div class="hd-stat"><div class="hd-label">Level</div><div class="hd-val" id="level-val">1</div></div>
+    <div class="hd-stat">
+      <div class="hd-label">Lives</div>
+      <div class="lives-wrap">
+        <span class="heart" id="h1">♥</span>
+        <span class="heart" id="h2">♥</span>
+        <span class="heart" id="h3">♥</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="cv-wrap">
+    <canvas id="gc"></canvas>
+    <div id="judge"></div>
+
+    <div id="start-overlay">
+      <h2>RHYTHM TAP</h2>
+      <p>노트가 내려오면 타이밍에 맞춰<br>아래 버튼을 눌러요<br><br>빠를수록 점수가 높아요!</p>
+      <button class="sbtn" onclick="startGame()">시작하기</button>
+    </div>
+
+    <div id="gameover-overlay">
+      <h2>GAME OVER</h2>
+      <div class="result-row"><span>SCORE</span><span id="final-score">0</span></div>
+      <div class="result-row"><span>MAX COMBO</span><span id="final-combo">0</span></div>
+      <div class="result-row"><span>ACCURACY</span><span id="final-acc">0%</span></div>
+      <button class="sbtn" onclick="restartGame()" style="margin-top:8px;">다시하기</button>
+    </div>
+
+    <div id="pause-overlay">
+      <h2>⏸ 일시정지</h2>
+      <button class="sbtn" onclick="togglePause()">계속하기 ▶</button>
+      <button class="rbtn" onclick="restartGame()">처음부터</button>
+    </div>
+  </div>
+
+  <div id="lane-area">
+    <div class="tap-btn" id="btn0" onpointerdown="tap(0)">D</div>
+    <div class="tap-btn" id="btn1" onpointerdown="tap(1)">F</div>
+    <div class="tap-btn" id="btn2" onpointerdown="tap(2)">J</div>
+    <div class="tap-btn" id="btn3" onpointerdown="tap(3)">K</div>
+  </div>
+
+  <div id="score-bar">
+    <div class="combo-wrap">
+      <span id="combo-num">0</span>
+      <span id="combo-label">COMBO</span>
+    </div>
+    <div class="accuracy-wrap">
+      <div id="acc-val">100%</div>
+      <div id="acc-label">ACCURACY</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gc');
+const ctx = canvas.getContext('2d');
+const cvwrap = document.getElementById('cv-wrap');
+
+function resize() {
+  canvas.width = cvwrap.clientWidth;
+  canvas.height = cvwrap.clientHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const LANES = 4;
+const HIT_Y_RATIO = 0.82;
+const NOTE_H = 18;
+const PERFECT_WIN = 55;
+const GOOD_WIN = 100;
+
+let notes = [], score = 0, combo = 0, maxCombo = 0, lives = 3;
+let totalNotes = 0, hitNotes = 0, level = 1, running = false, paused = false;
+let spawnTimer = 0, spawnInterval = 1400, noteSpeed = 2.2;
+let animId = null, lastTime = 0;
+
+function laneX(i) {
+  const pad = canvas.width * 0.04;
+  const total = canvas.width - pad * 2;
+  const step = total / LANES;
+  return pad + step * i + step * 0.1;
+}
+function laneW() {
+  const pad = canvas.width * 0.04;
+  const total = canvas.width - pad * 2;
+  return (total / LANES) * 0.8;
+}
+
+function spawnNote() {
+  const lane = Math.floor(Math.random() * LANES);
+  notes.push({ lane, y: -NOTE_H, hit: false, missed: false });
+  totalNotes++;
+}
+
+function showJudgment(text, color) {
+  const el = document.getElementById('judge');
+  el.textContent = text;
+  el.style.color = color;
+  el.style.opacity = 1;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.opacity = 0, 500);
+}
+
+function updateHearts() {
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById('h' + i).style.color = i <= lives ? '#fff' : '#333';
+  }
+}
+
+function togglePause() {
+  if (!running) return;
+  const pov = document.getElementById('pause-overlay');
+  const pbtn = document.getElementById('pause-btn');
+  if (!paused) {
+    paused = true;
+    cancelAnimationFrame(animId);
+    pov.style.display = 'flex';
+    pbtn.textContent = '▶ 계속하기';
+  } else {
+    paused = false;
+    pov.style.display = 'none';
+    pbtn.textContent = '⏸ 일시정지';
+    lastTime = performance.now();
+    animId = requestAnimationFrame(gameLoop);
+  }
+}
+
+function tap(lane) {
+  if (!running || paused) return;
+  const btn = document.getElementById('btn' + lane);
+  btn.classList.add('lit');
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => btn.classList.remove('lit'), 120);
+
+  const hitY = canvas.height * HIT_Y_RATIO;
+  let best = null, bestDist = 9999;
+  for (let n of notes) {
+    if (n.lane !== lane || n.hit || n.missed) continue;
+    const dist = Math.abs(n.y - hitY);
+    if (dist < bestDist) { bestDist = dist; best = n; }
+  }
+
+  if (best && bestDist < GOOD_WIN) {
+    best.hit = true;
+    hitNotes++;
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    document.getElementById('combo-num').textContent = combo;
+
+    let pts = 0;
+    if (bestDist < PERFECT_WIN) {
+      pts = 100 + combo * 2;
+      showJudgment('PERFECT', '#fff');
+    } else {
+      pts = 50 + combo;
+      showJudgment('GOOD', '#aaa');
+    }
+    score += pts;
+    document.getElementById('score-val').textContent = score;
+    updateAcc();
+
+    level = Math.floor(score / 800) + 1;
+    noteSpeed = 2.2 + (level - 1) * 0.35;
+    spawnInterval = Math.max(600, 1400 - (level - 1) * 90);
+    document.getElementById('level-val').textContent = level;
+  }
+}
+
+function updateAcc() {
+  const acc = totalNotes > 0 ? Math.round((hitNotes / totalNotes) * 100) : 100;
+  document.getElementById('acc-val').textContent = acc + '%';
+  document.getElementById('final-acc').textContent = acc + '%';
+}
+
+function gameLoop(ts) {
+  if (!running || paused) return;
+  const dt = Math.min(ts - lastTime, 50);
+  lastTime = ts;
+
+  spawnTimer += dt;
+  if (spawnTimer >= spawnInterval) { spawnNote(); spawnTimer = 0; }
+
+  const hitY = canvas.height * HIT_Y_RATIO;
+  for (let n of notes) {
+    if (!n.hit && !n.missed) {
+      n.y += noteSpeed * (dt / 16);
+      if (n.y > hitY + GOOD_WIN + 10) {
+        n.missed = true;
+        combo = 0;
+        document.getElementById('combo-num').textContent = '0';
+        lives--;
+        updateHearts();
+        updateAcc();
+        showJudgment('MISS', '#444');
+        if (lives <= 0) { gameOver(); return; }
+      }
+    }
+  }
+  notes = notes.filter(n => n.y < canvas.height + 60);
+  draw(hitY);
+  animId = requestAnimationFrame(gameLoop);
+}
+
+function draw(hitY) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const pad = canvas.width * 0.04;
+  const total = canvas.width - pad * 2;
+  const step = total / LANES;
+
+  for (let i = 0; i <= LANES; i++) {
+    const x = pad + step * i;
+    ctx.strokeStyle = i === 0 || i === LANES ? '#333' : '#1a1a1a';
+    ctx.lineWidth = i === 0 || i === LANES ? 1 : 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(0, hitY); ctx.lineTo(canvas.width, hitY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (let i = 0; i < LANES; i++) {
+    ctx.strokeStyle = '#2a2a2a';
+    ctx.lineWidth = 1;
+    roundRect(ctx, laneX(i), hitY - NOTE_H / 2, laneW(), NOTE_H, 6);
+    ctx.stroke();
+  }
+
+  for (let n of notes) {
+    if (n.hit || n.missed) continue;
+    const dist = Math.abs(n.y - hitY);
+    if (dist < PERFECT_WIN) {
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = '#fff';
+      ctx.shadowBlur = 8;
+    } else {
+      ctx.fillStyle = 'rgba(200,200,200,0.9)';
+      ctx.shadowBlur = 0;
+    }
+    roundRect(ctx, laneX(n.lane), n.y - NOTE_H / 2, laneW(), NOTE_H, 5);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+  c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
+  c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r);
+  c.closePath();
+}
+
+function startGame() {
+  document.getElementById('start-overlay').style.display = 'none';
+  document.getElementById('gameover-overlay').style.display = 'none';
+  document.getElementById('pause-overlay').style.display = 'none';
+  document.getElementById('pause-btn').textContent = '⏸ 일시정지';
+  notes = []; score = 0; combo = 0; maxCombo = 0; lives = 3;
+  totalNotes = 0; hitNotes = 0; level = 1; running = true; paused = false;
+  spawnTimer = 0; spawnInterval = 1400; noteSpeed = 2.2;
+  document.getElementById('score-val').textContent = '0';
+  document.getElementById('combo-num').textContent = '0';
+  document.getElementById('level-val').textContent = '1';
+  document.getElementById('acc-val').textContent = '100%';
+  updateHearts();
+  lastTime = performance.now();
+  animId = requestAnimationFrame(gameLoop);
+}
+
+function gameOver() {
+  running = false; paused = false;
+  cancelAnimationFrame(animId);
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('final-combo').textContent = maxCombo;
+  updateAcc();
+  document.getElementById('gameover-overlay').style.display = 'flex';
+}
+
+function restartGame() {
+  running = false; paused = false;
+  cancelAnimationFrame(animId);
+  startGame();
+}
+
+document.addEventListener('keydown', e => {
+  const map = { 'd': 0, 'f': 1, 'j': 2, 'k': 3 };
+  if (map[e.key] !== undefined) tap(map[e.key]);
+  if (e.key === 'Escape' || e.key === ' ') togglePause();
+});
+</script>
+</body>
+</html>
